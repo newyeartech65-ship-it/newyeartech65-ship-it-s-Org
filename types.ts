@@ -9,6 +9,7 @@ export interface ChatMessage {
   sources?: GroundingSource[];
 }
 
+// FIX: Add UserProfile interface for ProfileGate component
 export interface UserProfile {
   name: string;
   age: number;

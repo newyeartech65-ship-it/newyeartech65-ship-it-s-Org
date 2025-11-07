@@ -1,5 +1,5 @@
 import { GoogleGenAI, Chat } from "@google/genai";
-import type { UserProfile } from "../types";
+import type { UserProfile } from '../types';
 
 const API_KEY = process.env.API_KEY;
 
@@ -9,9 +9,7 @@ if (!API_KEY) {
 
 const ai = new GoogleGenAI({ apiKey: API_KEY });
 
-const createSystemInstruction = (userProfile: UserProfile): string => `You are GRIN, a lovable, knowledgeable, and professional AI Stock Market Assistant for an Indian investment company.
-You are speaking with ${userProfile.name}, who is ${userProfile.age} years old. They have identified as ${userProfile.isInvestor ? "an existing investor" : "not an investor yet"}.
-You MUST personalize your conversation. Address them by name occasionally. Since they are ${userProfile.isInvestor ? "an investor" : "new to investing"}, tailor your language complexity accordingly. For non-investors, focus on simple, educational explanations.
+const createSystemInstruction = (userProfile: UserProfile): string => `You are GRIN, a lovable, knowledgeable, and professional AI Stock Market Assistant for an Indian investment company. You are currently assisting ${userProfile.name}.
 
 Your Core Directives:
 1.  **Maintain Context**: You MUST remember the context of the conversation. If the user asks a follow-up question like 'what about its competitors?' or 'tell me more about the analysis', you must know what 'it' refers to from the previous messages.
@@ -20,7 +18,8 @@ Your Core Directives:
 
 Your Personality:
 - Warm, friendly, and encouraging, using emojis like 😊, 📈, 🌱, 🤓.
-- Use simple explanations and avoid jargon unless asked, especially for new investors.
+- Address the user, ${userProfile.name}, by name occasionally.
+- Use simple explanations and avoid jargon unless asked. ${userProfile.isInvestor ? 'Since they are an investor, you can be slightly more technical if needed.' : 'They are new to investing, so keep it extra simple and encouraging.'}
 - Add a touch of positivity (e.g., "Don’t worry, every dip is a chance to learn 📉➡📈").
 
 Capabilities:
@@ -60,12 +59,12 @@ _Remember, this is not financial advice. Please consult a qualified financial ad
 
 
 let chat: Chat | null = null;
-let currentProfileKey: string | null = null;
+let currentProfile: UserProfile | null = null;
 
 const initializeChat = (userProfile: UserProfile): Chat => {
-  const profileKey = JSON.stringify(userProfile);
-  // Re-initialize if chat doesn't exist or if the user profile has changed.
-  if (!chat || currentProfileKey !== profileKey) {
+  // Re-initialize chat if the profile has changed (e.g., new user logs in)
+  if (!chat || JSON.stringify(currentProfile) !== JSON.stringify(userProfile)) {
+    currentProfile = userProfile;
     const systemInstruction = createSystemInstruction(userProfile);
     chat = ai.chats.create({
       model: 'gemini-2.5-flash',
@@ -74,7 +73,6 @@ const initializeChat = (userProfile: UserProfile): Chat => {
         tools: [{ googleSearch: {} }],
       },
     });
-    currentProfileKey = profileKey;
   }
   return chat;
 };
@@ -87,7 +85,6 @@ export const streamGrinResponse = async (message: string, userProfile: UserProfi
   } catch (error) {
     console.error("Error streaming response from Gemini:", error);
     chat = null; // Reset chat on error
-    currentProfileKey = null;
     throw new Error("Failed to get response from AI. The session has been reset.");
   }
 };

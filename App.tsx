@@ -1,74 +1,70 @@
 import React, { useState, useEffect } from 'react';
 import ChatWindow from './components/ChatWindow';
-import OnboardingGuide from './components/OnboardingGuide';
 import ProfileGate from './components/ProfileGate';
+import OnboardingGuide from './components/OnboardingGuide';
 import type { UserProfile } from './types';
+
+type AppState = 'loading' | 'profile' | 'onboarding' | 'chat';
 
 const App: React.FC = () => {
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [showGuide, setShowGuide] = useState(true);
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [appState, setAppState] = useState<AppState>('loading');
 
   useEffect(() => {
     try {
-      const storedProfile = localStorage.getItem('grinUserProfile');
+      const storedProfile = localStorage.getItem('userProfile');
       if (storedProfile) {
         setUserProfile(JSON.parse(storedProfile));
+        setAppState('chat');
+      } else {
+        setAppState('profile');
       }
-      const hasSeenGuide = localStorage.getItem('hasSeenGrinGuide') === 'true';
-      setShowGuide(!hasSeenGuide);
     } catch (error) {
       console.error("Failed to parse user profile from localStorage", error);
-      // Clear potentially corrupt data
-      localStorage.removeItem('grinUserProfile');
+      setAppState('profile');
     }
-    setIsInitialized(true);
   }, []);
 
   const handleProfileComplete = (profile: UserProfile) => {
-    localStorage.setItem('grinUserProfile', JSON.stringify(profile));
     setUserProfile(profile);
+    // Do not store profile in local storage until onboarding is complete
+    setAppState('onboarding');
   };
 
-  const handleGuideComplete = () => {
-    localStorage.setItem('hasSeenGrinGuide', 'true');
-    setShowGuide(false);
+  const handleOnboardingComplete = () => {
+    if (userProfile) {
+      localStorage.setItem('userProfile', JSON.stringify(userProfile));
+      setAppState('chat');
+    } else {
+      // Should not happen, but as a fallback, go back to profile creation
+      setAppState('profile');
+    }
   };
-  
-  if (!isInitialized) {
-    return null; // Or a loading spinner
-  }
 
-  const showProfileGate = !userProfile;
-  const showOnboarding = userProfile && showGuide;
-  const showBlur = showProfileGate || showOnboarding;
+  const renderContent = () => {
+    switch (appState) {
+      case 'profile':
+        return <ProfileGate onComplete={handleProfileComplete} />;
+      case 'onboarding':
+        return <OnboardingGuide onComplete={handleOnboardingComplete} />;
+      case 'chat':
+        if (userProfile) {
+          return (
+             <div className="w-full h-full max-w-3xl mx-auto">
+               <ChatWindow userProfile={userProfile} />
+             </div>
+          );
+        }
+        return null; // or a fallback
+      case 'loading':
+      default:
+        return null; // Or a loading spinner
+    }
+  };
 
   return (
-    <div className="relative h-screen w-screen bg-transparent text-white font-sans overflow-hidden">
-      {showProfileGate && <ProfileGate onComplete={handleProfileComplete} />}
-      {showOnboarding && <OnboardingGuide onComplete={handleGuideComplete} />}
-      
-      <div className={`flex flex-col items-center h-full w-full p-4 md:p-6 transition-filter duration-300 ${showBlur ? 'blur-sm' : ''}`}>
-        {/* Header with App Branding */}
-        <header className="w-full max-w-4xl mb-4 flex-shrink-0">
-          <div className="flex items-center">
-            <img src="https://picsum.photos/seed/GRIN/40/40" alt="GRIN logo" className="w-10 h-10 rounded-full mr-3"/>
-            <h1 className="text-2xl font-bold text-white">GRIN <span className="text-green-400">AI</span></h1>
-          </div>
-        </header>
-
-        {/* Centered Chat Area */}
-        <main className="w-full max-w-4xl flex-1 flex flex-col overflow-hidden">
-          {userProfile ? (
-            <ChatWindow userProfile={userProfile} />
-          ) : (
-            // Placeholder for when user profile is not yet available but gate is hidden.
-            <div className="w-full h-full flex items-center justify-center bg-slate-900/70 backdrop-blur-md rounded-xl border border-slate-700/60">
-              <p className="text-slate-400">Please complete your profile to begin.</p>
-            </div>
-          )}
-        </main>
-      </div>
+    <div className="h-screen w-screen bg-transparent text-white font-sans flex items-center justify-center p-4">
+      {renderContent()}
     </div>
   );
 };

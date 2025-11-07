@@ -1,5 +1,7 @@
 {
   "name": "GRIN - AI Stock Assistant",
   "description": "GRIN is a lovable, knowledgeable, and professional AI Stock Market Assistant for the Indian market. It provides real-time market insights, company details, stock predictions, analysis, and educational support in a friendly yet professional tone.",
-  "requestFramePermissions": []
+  "requestFramePermissions": [
+    "microphone"
+  ]
 }
